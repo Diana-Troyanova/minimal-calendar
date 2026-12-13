@@ -97,7 +97,7 @@ async function scan() {
       if (client.delivered[tag]) continue;
       if (await push(client, {
         title: `Новые анонсы и изменения: ${updates.length}`,
-        body: `${updates.slice(0, 3).map(i => i.title).join(', ')}. Подтверждённые даты добавлены в календарь.`, tag, url: SITE,
+        body: `${updates.slice(0, 3).map(i => i.title).join(', ')}. ${updates.some(item => item.dates.length) ? 'Подтверждённые даты добавлены в календарь.' : 'Анонсы пока без точных дат. Подробности на сайте.'}`, tag, url: SITE,
       })) { client.delivered[tag] = Date.now(); save(); }
     }
   } catch (error) { console.error('Monitor failed:', error.message); }

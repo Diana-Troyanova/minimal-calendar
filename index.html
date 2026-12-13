@@ -11,6 +11,9 @@
     rel="stylesheet"
   />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0891b2" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
 </head>
 <body>
   <div class="app-shell">
@@ -99,7 +102,8 @@
           </div>
         </div>
 
-        <p class="notification-help">Напоминания работают, пока календарь открыт. Для напоминаний при закрытой странице экспортируйте .ics в системный календарь.</p>
+        <p id="pushHelp" class="notification-help">Включите фоновые уведомления: сервер отправит напоминания и новые анонсы, даже если вкладка закрыта. Расписание личных событий будет сохранено на сервере для отправки напоминаний.</p>
+        <button id="disablePushBtn" class="chip-btn hidden" type="button">Отключить на этом устройстве</button>
         <div class="footer-tools">
           <button id="soundToggleBtn" class="icon-btn" title="Звук уведомлений" aria-label="Звук уведомлений">
             <svg id="soundOnIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -206,6 +210,12 @@
       </header>
 
       <!-- Контейнер активного вида календаря -->
+      <details class="monitor-panel">
+        <summary id="monitorStatus" aria-live="polite">Автопоиск анонсов · загрузка…</summary>
+        <p class="monitor-note">Официальные страницы проверяются сервером каждые 6 часов. Подтверждённые даты автоматически появляются в календаре. Анонсы без дат остаются в списке ниже. Допуск СПО, призы и условия участия — по регламенту организатора.</p>
+        <div id="opportunityList" class="opportunity-list"></div>
+        <details><summary>Состояние источников</summary><div id="sourceStatus"></div></details>
+      </details>
       <div id="calendarViewContainer" class="calendar-container"></div>
     </main>
   </div>
@@ -337,6 +347,10 @@
               <input type="checkbox" name="reminder" value="1440" />
               <span>За 1 день</span>
             </label>
+            <label class="reminder-chip">
+              <input type="checkbox" name="reminder" value="10080" />
+              <span>За 7 дней</span>
+            </label>
           </div>
         </div>
 
@@ -351,7 +365,8 @@
   <!-- Контейнер для всплывающих уведомлений (Toasts) -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script src="career-events.js"></script>
+  <script src="push-config.js"></script>
+  <script src="background.js"></script>
   <script src="calendar-ics.js"></script>
   <script src="app.js"></script>
 </body>

@@ -9,7 +9,7 @@ const SOURCES = [
   { name: 'Стажировки Яндекса', url: 'https://yandex.ru/yaintern/' },
   { name: 'Стажировки VK', url: 'https://internship.vk.company/' },
   { name: 'Kaspersky SafeBoard', url: 'https://safeboard.kaspersky.ru/' },
-  { name: 'Positive Technologies', url: 'https://careers.ptsecurity.com/' },
+  { name: 'Positive Technologies · PT Start', url: 'https://pt-start.ru/' },
   { name: 'CyberCamp', url: 'https://cybercamp.ru/' },
 ];
 const months = ['январ', 'феврал', 'март', 'апрел', 'ма', 'июн', 'июл', 'август', 'сентябр', 'октябр', 'ноябр', 'декабр'];
@@ -23,7 +23,7 @@ function isoDate(year, month, day) {
 function labelledDates(text) {
   const result = [];
   // Only dates explicitly accompanied by a year and a label: never roll last year's deadlines forward.
-  const pattern = /(регистраци[яию][^.!?\n]{0,55}?|при[её]м\s+заявок[^.!?\n]{0,40}?|подать\s+заявку[^.!?\n]{0,35}?|дедлайн[^.!?\n]{0,35}?|финал[^.!?\n]{0,35}?)(\d{1,2})\s+(январ\S*|феврал\S*|март\S*|апрел\S*|ма[йя]|июн\S*|июл\S*|август\S*|сентябр\S*|октябр\S*|ноябр\S*|декабр\S*)\s+(20\d{2})/gi;
+  const pattern = /(регистраци[яию]\s+(?:до|закрывается|закончится)\s*[:—-]?\s*|(?:при[её]м\s+заявок|подать\s+заявку)\s+до\s*|дедлайн\s*[:—-]?\s*|финал\s*(?:состоится|пройд[её]т)?\s*[:—-]?\s*)(\d{1,2})\s+(январ\S*|феврал\S*|март\S*|апрел\S*|ма[йя]|июн\S*|июл\S*|август\S*|сентябр\S*|октябр\S*|ноябр\S*|декабр\S*)\s+(20\d{2})/gi;
   for (const match of text.matchAll(pattern)) {
     // Ranges such as "с 1 по 20" must not be interpreted as a deadline on the first day.
     if (/\bс\s*$/i.test(match[1]) || /с\s*$/i.test(match[1])) continue;

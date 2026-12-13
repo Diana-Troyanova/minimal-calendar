@@ -16,6 +16,8 @@ test('only explicit future dates become calendar events; previous seasons stay i
 test('invalid dates, relative dates and historical years are not guessed', () => {
   assert.equal(labelledDates('Регистрация до 31 февраля 2027').length, 0);
   assert.equal(labelledDates('Дедлайн завтра').length, 0);
+  assert.equal(labelledDates('Регистрация открывается 4 марта 2027').length, 0);
+  assert.equal(labelledDates('Регистрация с 4 по 20 марта 2027').length, 0);
   assert.equal(labelledDates('Регистрация до 04.03.2027')[0].date, '2027-03-04');
 });
 test('structured event date works; source HTML cannot introduce external crawl endpoints', () => {

@@ -615,6 +615,22 @@ button {
   margin: 0 0 10px;
 }
 
+.monitor-panel {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-size: 13px;
+  max-height: 45vh;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.monitor-panel summary { cursor: pointer; font-weight: 500; }
+.monitor-note, .source-status { color: var(--text-secondary); line-height: 1.5; }
+.opportunity-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0; }
+.opportunity-card { padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.opportunity-card a { color: var(--text-primary); font-weight: 600; }
+.opportunity-card p { margin: 7px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
+
 .footer-tools {
   display: flex;
   align-items: center;

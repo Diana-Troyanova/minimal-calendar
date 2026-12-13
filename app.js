@@ -4,7 +4,9 @@
   const STORAGE_KEY = "pulse_calendar_events_v1";
   const SETTINGS_KEY = "pulse_calendar_settings_v1";
   const NOTIFIED_KEY = "pulse_calendar_notified_v1";
-  const CAREER_ADDED_KEY = "pulse_calendar_career_2027_added_v1";
+  const HIDDEN_AUTO_KEY = "pulse_calendar_hidden_auto_v1";
+  const hiddenAuto = new Set(JSON.parse(localStorage.getItem(HIDDEN_AUTO_KEY) || "[]"));
+  let pushStatus = { enabled: false };
 
   const CATEGORIES = [
     { id: "work", name: "Работа", color: "#3b82f6", soft: "rgba(59, 130, 246, 0.13)" },
@@ -169,27 +171,62 @@
       } else {
         state.events = [];
       }
-      addCareerEvents();
+      // Remove the previous manual check schedule; keep personal and automatically discovered events.
+      state.events = state.events.filter(event => !event.id.startsWith("career-2027-"));
+      saveEvents();
     } catch {
       state.events = [];
     }
   }
 
-  function addCareerEvents() {
-    const added = new Set(JSON.parse(localStorage.getItem(CAREER_ADDED_KEY) || "[]"));
-    const existing = new Set(state.events.map((event) => event.id));
-    (window.CAREER_EVENTS || []).forEach((event) => {
-      if (!added.has(event.id) && !existing.has(event.id)) {
-        state.events.push(JSON.parse(JSON.stringify(event)));
-      }
-      added.add(event.id);
-    });
-    saveEvents();
-    localStorage.setItem(CAREER_ADDED_KEY, JSON.stringify([...added]));
-  }
-
   function saveEvents() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state.events));
+    window.PulseBackground?.scheduleSync();
+  }
+
+  function mergeFeedEvents(events) {
+    const previous = new Map(state.events.map(event => [event.id, event]));
+    const incoming = events.filter(event => !hiddenAuto.has(event.id)).map(event => ({
+      ...event, reminders: previous.get(event.id)?.reminders || event.reminders,
+    }));
+    state.events = [...state.events.filter(event => !event.managed), ...incoming];
+    saveEvents();
+  }
+
+  async function refreshFeed() {
+    const status = document.getElementById("monitorStatus");
+    try {
+      if (!window.PULSE_API_BASE) throw new Error("Сервер пока не подключён");
+      const response = await fetch(`${window.PULSE_API_BASE}/api/feed`, { signal: AbortSignal.timeout(20000), cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const feed = await response.json();
+      mergeFeedEvents(feed.events);
+      const failed = feed.checks.filter(source => !source.ok).length;
+      const checked = feed.checkedAt ? new Date(feed.checkedAt).toLocaleString("ru-RU") : "первая проверка выполняется";
+      status.textContent = `Автопоиск · ${checked}${failed ? ` · недоступно источников: ${failed}` : ""}`;
+      const list = document.getElementById("opportunityList");
+      list.replaceChildren();
+      feed.opportunities.forEach(item => {
+        const card = document.createElement("article");
+        card.className = "opportunity-card";
+        const link = document.createElement("a");
+        link.textContent = item.title; link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+        card.appendChild(link);
+        [item.dates.length ? item.dates.map(date => `${date.kind}: ${date.date}`).join(" · ") : "Точная дата пока не указана", item.summary, (item.signals || []).slice(0, 10).join(" · "), item.eligibility].filter(Boolean).forEach(text => {
+          const paragraph = document.createElement("p"); paragraph.textContent = text; card.appendChild(paragraph);
+        });
+        list.appendChild(card);
+      });
+      if (!feed.opportunities.length) list.textContent = "Подходящих анонсов пока не найдено. Следующая проверка — автоматически.";
+      const sources = document.getElementById("sourceStatus");
+      sources.replaceChildren();
+      feed.checks.forEach(source => {
+        const paragraph = document.createElement("p"); paragraph.className = "source-status";
+        paragraph.textContent = `${source.ok ? "✓" : "!"} ${source.name}: ${source.ok ? "проверено" : source.error}`;
+        sources.appendChild(paragraph);
+      });
+      renderAll();
+    } catch (error) { status.textContent = `Автопоиск: не удалось обновить данные (${error.message}). Сохранённые события доступны.`; }
   }
 
   function saveSettings() {
@@ -899,6 +936,7 @@
       .map((cb) => Number(cb.value));
 
     const payload = {
+      ...state.events.find(event => event.id === el.eventIdInput.value),
       id: el.eventIdInput.value || generateId(),
       title,
       date: el.eventDateInput.value,
@@ -930,6 +968,10 @@
     const id = el.eventIdInput.value;
     if (!id) return;
     const ev = state.events.find((x) => x.id === id);
+    if (ev?.managed) {
+      hiddenAuto.add(id);
+      localStorage.setItem(HIDDEN_AUTO_KEY, JSON.stringify([...hiddenAuto]));
+    }
     state.events = state.events.filter((x) => x.id !== id);
     saveEvents();
     closeModal();
@@ -939,6 +981,16 @@
 
   // ==================== Уведомления и звук ====================
   function updateNotificationStatusUI() {
+    if (window.PulseBackground) {
+      el.notifyDot.className = `status-dot${pushStatus.error ? " blocked" : pushStatus.enabled ? " active" : ""}`;
+      el.notifyStatusText.textContent = pushStatus.error ? "Нужна проверка связи" : pushStatus.enabled ? "Фоновые уведомления включены" : "Фоновые уведомления выключены";
+      el.enableNotifyBtn.classList.toggle("hidden", pushStatus.enabled && !pushStatus.error);
+      document.getElementById("disablePushBtn").classList.toggle("hidden", !pushStatus.enabled);
+      document.getElementById("pushHelp").textContent = pushStatus.error || (pushStatus.enabled
+        ? "Вкладку можно закрыть. Сервер пришлёт напоминания и новые анонсы. Для доставки нужен доступ устройства к интернету и разрешённые уведомления."
+        : "Включите фоновые уведомления. Для напоминаний расписание личных событий сохраняется на сервере. На iPhone сначала добавьте сайт на экран «Домой».");
+      return;
+    }
     if (!("Notification" in window)) {
       el.notifyDot.className = "status-dot blocked";
       el.notifyStatusText.textContent = "Браузер без Push";
@@ -963,6 +1015,13 @@
   }
 
   async function requestNotificationPermission() {
+    if (window.PulseBackground) {
+      try {
+        await window.PulseBackground.enable();
+        showToast("Фоновые уведомления включены", "Сервер отправил тестовое уведомление. Вкладку можно закрыть.");
+      } catch (error) { showToast("Не удалось включить уведомления", error.message); }
+      return;
+    }
     if (!("Notification" in window)) return;
     const result = await Notification.requestPermission();
     updateNotificationStatusUI();
@@ -1035,10 +1094,10 @@
   }
 
   function checkReminders() {
+    if (window.PulseBackground?.isEnabled()) return; // Server is the only sender for subscribed devices.
     const now = new Date();
-    const todayIso = toISODate(now);
-    const tomorrowIso = toISODate(addDays(now, 1));
-    const checkDates = [todayIso, tomorrowIso];
+    const maxReminder = Math.max(0, ...state.events.flatMap(event => event.reminders || []));
+    const checkDates = Array.from({ length: Math.min(32, Math.ceil(maxReminder / 1440)) + 1 }, (_, index) => toISODate(addDays(now, index)));
 
     checkDates.forEach((iso) => {
       const dateObj = parseISODate(iso);
@@ -1046,9 +1105,7 @@
         if (!occursOnDate(ev, dateObj)) return;
         if (!ev.reminders || ev.reminders.length === 0) return;
 
-        const startDt = ev.allDay
-          ? new Date(`${iso}T09:00:00`)
-          : new Date(`${iso}T${ev.startTime || "09:00"}:00`);
+        const startDt = new Date(`${iso}T${ev.allDay ? "09:00" : ev.startTime || "09:00"}:00${ev.timeZone === "Europe/Moscow" ? "+03:00" : ""}`);
 
         ev.reminders.forEach((mins) => {
           const triggerAt = new Date(startDt.getTime() - mins * 60000);
@@ -1194,7 +1251,19 @@
     });
 
     el.enableNotifyBtn.addEventListener("click", requestNotificationPermission);
-    el.testNotifyBtn.addEventListener("click", () => {
+    document.getElementById("disablePushBtn").addEventListener("click", async () => {
+      try { await window.PulseBackground.disable(); }
+      catch (error) { showToast("Не удалось отключить уведомления", error.message); }
+    });
+    el.testNotifyBtn.addEventListener("click", async () => {
+      if (window.PulseBackground) {
+        try {
+          if (!window.PulseBackground.isEnabled()) { await requestNotificationPermission(); return; }
+          await window.PulseBackground.test();
+          showToast("Тест отправлен сервером", "Проверьте системные уведомления.");
+        } catch (error) { showToast("Ошибка теста", error.message); }
+        return;
+      }
       playChime();
       showToast("🔔 Тестовое уведомление", "Напоминания работают отлично и вовремя!");
       if ("Notification" in window && Notification.permission === "granted") {
@@ -1239,7 +1308,15 @@
   loadState();
   bindEvents();
   renderAll();
-  checkReminders();
+  window.PulseBackground?.init({
+    getEvents: () => state.events,
+    getHidden: () => [...hiddenAuto],
+    onStatus: status => { pushStatus = status; updateNotificationStatusUI(); },
+    onRefresh: refreshFeed,
+  });
+  refreshFeed();
+  setInterval(refreshFeed, 5 * 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshFeed(); });
   setInterval(checkReminders, 15000);
   setInterval(renderUpcoming, 60000);
 })();
