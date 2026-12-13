@@ -1,0 +1,8 @@
+{
+  "name": "pulse-calendar",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": { "start": "node server/index.cjs", "test": "node --test server/*.test.cjs && node test-calendar.cjs" },
+  "engines": { "node": ">=24" },
+  "dependencies": { "cheerio": "1.2.0", "web-push": "3.6.7" }
+}
