@@ -99,6 +99,7 @@
           </div>
         </div>
 
+        <p class="notification-help">Напоминания работают, пока календарь открыт. Для напоминаний при закрытой странице экспортируйте .ics в системный календарь.</p>
         <div class="footer-tools">
           <button id="soundToggleBtn" class="icon-btn" title="Звук уведомлений" aria-label="Звук уведомлений">
             <svg id="soundOnIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -350,6 +351,8 @@
   <!-- Контейнер для всплывающих уведомлений (Toasts) -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
+  <script src="career-events.js"></script>
+  <script src="calendar-ics.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@
   const STORAGE_KEY = "pulse_calendar_events_v1";
   const SETTINGS_KEY = "pulse_calendar_settings_v1";
   const NOTIFIED_KEY = "pulse_calendar_notified_v1";
+  const CAREER_ADDED_KEY = "pulse_calendar_career_2027_added_v1";
 
   const CATEGORIES = [
     { id: "work", name: "Работа", color: "#3b82f6", soft: "rgba(59, 130, 246, 0.13)" },
@@ -11,6 +12,7 @@
     { id: "personal", name: "Личное", color: "#10b981", soft: "rgba(16, 185, 129, 0.13)" },
     { id: "important", name: "Важное", color: "#e11d48", soft: "rgba(225, 29, 72, 0.13)" },
     { id: "rest", name: "Отдых", color: "#f59e0b", soft: "rgba(245, 158, 11, 0.14)" },
+    { id: "career", name: "Чемпионаты и стажировки", color: "#0891b2", soft: "rgba(8, 145, 178, 0.13)" },
   ];
 
   const WEEKDAYS_SHORT = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
@@ -165,12 +167,25 @@
       if (rawEvents) {
         state.events = JSON.parse(rawEvents);
       } else {
-        state.events = createSeedEvents();
-        saveEvents();
+        state.events = [];
       }
+      addCareerEvents();
     } catch {
       state.events = [];
     }
+  }
+
+  function addCareerEvents() {
+    const added = new Set(JSON.parse(localStorage.getItem(CAREER_ADDED_KEY) || "[]"));
+    const existing = new Set(state.events.map((event) => event.id));
+    (window.CAREER_EVENTS || []).forEach((event) => {
+      if (!added.has(event.id) && !existing.has(event.id)) {
+        state.events.push(JSON.parse(JSON.stringify(event)));
+      }
+      added.add(event.id);
+    });
+    saveEvents();
+    localStorage.setItem(CAREER_ADDED_KEY, JSON.stringify([...added]));
   }
 
   function saveEvents() {
@@ -1052,34 +1067,7 @@
 
   // ==================== Экспорт / Импорт ====================
   function exportToICS() {
-    const lines = [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//Pulse Calendar//RU",
-    ];
-
-    state.events.forEach((ev) => {
-      const dateClean = ev.date.replace(/-/g, "");
-      const startClean = (ev.startTime || "09:00").replace(":", "") + "00";
-      const endClean = (ev.endTime || "10:00").replace(":", "") + "00";
-
-      lines.push("BEGIN:VEVENT");
-      lines.push(`UID:${ev.id}@pulse.local`);
-      if (ev.allDay) {
-        lines.push(`DTSTART;VALUE=DATE:${dateClean}`);
-      } else {
-        lines.push(`DTSTART:${dateClean}T${startClean}`);
-        lines.push(`DTEND:${dateClean}T${endClean}`);
-      }
-      lines.push(`SUMMARY:${ev.title.replace(/\n/g, " ")}`);
-      if (ev.description) lines.push(`DESCRIPTION:${ev.description.replace(/\n/g, "\\n")}`);
-      if (ev.location) lines.push(`LOCATION:${ev.location.replace(/\n/g, " ")}`);
-      lines.push("END:VEVENT");
-    });
-
-    lines.push("END:VCALENDAR");
-
-    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+    const blob = new Blob([window.PulseICS.build(state.events)], { type: "text/calendar;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
